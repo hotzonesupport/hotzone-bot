@@ -33,6 +33,34 @@ async function sendMessage(chatId, text, keyboard) {
   });
 }
 
+// Black Friday: any channel post containing "BLACK FRIDAY" gets these two green buttons.
+// Both open @betrx7 with a ready-made message. Remove this block after the promo ends.
+const BLACK_FRIDAY_BUTTONS = [
+  [{
+    text: "🎁 GET 3 MONTHS VIP FREE",
+    url: "https://t.me/betrx7?text=Hi%21%20I%20want%203%20months%20of%20VIP%20FREE%20with%20a%20promo%20%F0%9F%94%A5",
+    style: "success"
+  }],
+  [{
+    text: "💎 BUY 3 MONTHS VIP – €99",
+    url: "https://t.me/betrx7?text=Hi%21%20I%20want%20to%20buy%203%20months%20of%20VIP%20for%20%E2%82%AC99%20%F0%9F%94%A5",
+    style: "success"
+  }]
+];
+
+async function addButtonsToPost(chatId, messageId, keyboard) {
+  const r = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/editMessageReplyMarkup`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      chat_id: chatId,
+      message_id: messageId,
+      reply_markup: { inline_keyboard: keyboard }
+    })
+  });
+  if (!r.ok) console.error("editMessageReplyMarkup failed:", await r.text());
+}
+
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     res.status(200).send("Hot Zone bot webhook is running.");
@@ -41,6 +69,13 @@ export default async function handler(req, res) {
 
   try {
     const update = req.body;
+
+    const post = update.channel_post;
+    const postText = post ? (post.text || post.caption || "") : "";
+    if (post && /BLACK\s*FRIDAY/i.test(postText)) {
+      await addButtonsToPost(post.chat.id, post.message_id, BLACK_FRIDAY_BUTTONS);
+    }
+
     const message = update.message;
     if (message && message.text && message.text.startsWith("/start")) {
       const partners = await getPartners();
